@@ -1,0 +1,1516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Behind the Emerald Desk: AI Ethics Game</title>
+    <style>
+        :root {
+            --slu-green: #004B23;
+            --slu-gold: #FFB800;
+            --emerald-bg: #030F07;
+            --card-bg: rgba(10, 30, 19, 0.9);
+            --text-light: #E8F5E9;
+            --accent-glow: #00FF66;
+            --alert-red: #FF4D4D;
+            --warn-yellow: #FFD700;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background:
+                radial-gradient(circle at 50% 0%, rgba(0, 255, 102, 0.12), transparent 50%),
+                radial-gradient(circle at 10% 100%, rgba(255, 184, 0, 0.08), transparent 40%),
+                var(--emerald-bg);
+            color: var(--text-light);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        canvas.layer { position: fixed; inset: 0; pointer-events: none; }
+        #bgCanvas { z-index: 0; }
+        #fxCanvas { z-index: 80; }
+
+        .game-container {
+            width: 100%;
+            max-width: 950px;
+            background-color: var(--card-bg);
+            backdrop-filter: blur(6px);
+            border: 3px solid var(--slu-gold);
+            border-radius: 16px;
+            padding: 25px;
+            box-shadow: 0 0 35px rgba(0, 255, 102, 0.25);
+            position: relative;
+            overflow: hidden;
+            z-index: 1;
+        }
+
+        .game-container.shake { animation: shake 0.45s ease; }
+        .game-container.glow-good { animation: glowGood 0.9s ease; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            15% { transform: translateX(-9px) rotate(-0.4deg); }
+            35% { transform: translateX(8px) rotate(0.4deg); }
+            55% { transform: translateX(-6px); }
+            75% { transform: translateX(4px); }
+        }
+        @keyframes glowGood {
+            0% { box-shadow: 0 0 35px rgba(0, 255, 102, 0.25); }
+            35% { box-shadow: 0 0 70px rgba(0, 255, 102, 0.85); }
+            100% { box-shadow: 0 0 35px rgba(0, 255, 102, 0.25); }
+        }
+
+        .hidden { display: none !important; }
+
+        /* ---------- COVER ---------- */
+        .cover-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            padding: 10px;
+            animation: fadeUp 0.6s ease both;
+        }
+
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(14px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .cover-title {
+            color: var(--slu-gold);
+            font-size: 34px;
+            font-weight: 800;
+            letter-spacing: 3px;
+            margin: 0 0 6px 0;
+            text-shadow: 0 0 14px rgba(255, 184, 0, 0.6);
+            background: linear-gradient(90deg, var(--slu-gold), #FFF3B0, var(--slu-gold));
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: shimmer 3.5s linear infinite;
+        }
+        @keyframes shimmer { to { background-position: 200% center; } }
+
+        .cover-subtitle {
+            color: var(--accent-glow);
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-bottom: 8px;
+        }
+
+        .castle-container {
+            width: 100%;
+            max-width: 400px;
+            height: 200px;
+            margin: 6px 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            filter: drop-shadow(0 0 15px rgba(255, 184, 0, 0.45));
+            animation: floaty 4s ease-in-out infinite;
+        }
+        @keyframes floaty { 50% { transform: translateY(-8px); } }
+
+        .castle-container .flag { transform-origin: 250px 5px; animation: wave 1.6s ease-in-out infinite; }
+        @keyframes wave { 50% { transform: skewY(-8deg) scaleX(0.9); } }
+        .castle-container .window-lit { animation: flicker 2.4s ease-in-out infinite; }
+        @keyframes flicker { 0%, 100% { opacity: 0.9; } 50% { opacity: 0.35; } }
+
+        .cover-tagline {
+            font-style: italic; color: #C8E6C9; font-size: 15px; margin: 2px 0 14px;
+            opacity: 0.9; max-width: 640px;
+        }
+
+        .stage { position: relative; width: 100%; height: 235px; margin: 4px 0 6px; }
+        .stage .castle-container { position: absolute; left: 50%; top: 0; transform: translateX(-50%); margin: 0; height: 100%; width: 100%; max-width: 380px; animation: none; }
+        .stage .castle-container svg { animation: floaty 4s ease-in-out infinite; }
+
+        .widget {
+            position: absolute; z-index: 3; width: 205px;
+            display: flex; align-items: center; gap: 10px;
+            padding: 9px 12px; border-radius: 14px; cursor: pointer; user-select: none;
+            background: linear-gradient(135deg, rgba(0, 20, 10, 0.92), rgba(0, 55, 28, 0.88));
+            border: 2px solid var(--c); text-align: left;
+            box-shadow: 0 0 14px color-mix(in srgb, var(--c) 55%, transparent);
+            font-size: 12px; line-height: 1.3; color: #D6EDD8;
+            animation: widgetIn 0.75s cubic-bezier(0.2, 1.7, 0.4, 1) var(--d) both,
+                       bob 4.2s ease-in-out calc(var(--d) + 0.75s) infinite;
+            transition: filter 0.2s ease, box-shadow 0.2s ease;
+        }
+        .widget b { display: block; color: var(--c); font-size: 12.5px; letter-spacing: 0.3px; }
+        .w-ico { font-size: 26px; flex: none; filter: drop-shadow(0 0 6px var(--c)); }
+        .widget:hover { filter: brightness(1.3); box-shadow: 0 0 26px var(--c); z-index: 4; }
+        .widget.poked { animation: poke 0.5s ease, bob 4.2s ease-in-out 0.5s infinite; }
+
+        .w1 { left: 0;   top: 4%; }
+        .w2 { left: 4%;  top: 38%; }
+        .w3 { left: 0;   top: 71%; }
+        .w4 { right: 0;  top: 4%; }
+        .w5 { right: 4%; top: 38%; }
+        .w6 { right: 0;  top: 71%; }
+        .w2, .w5 { animation-duration: 0.75s, 5s; }
+        .w3, .w6 { animation-duration: 0.75s, 3.6s; }
+
+        @keyframes widgetIn { from { opacity: 0; transform: scale(0) rotate(-25deg); } to { opacity: 1; transform: scale(1) rotate(var(--r)); } }
+        @keyframes bob {
+            0%, 100% { transform: translateY(0) rotate(var(--r)); }
+            50% { transform: translateY(-11px) rotate(calc(var(--r) * -1)); }
+        }
+        @keyframes poke { 30% { transform: scale(0.8) rotate(var(--r)); } 60% { transform: scale(1.18) rotate(calc(var(--r) * -2)); } 100% { transform: scale(1) rotate(var(--r)); } }
+
+        @media (max-width: 780px) {
+            .stage { height: auto; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+            .stage .castle-container { position: relative; left: auto; transform: none; height: 190px; }
+            .widget { position: relative; left: auto !important; right: auto !important; top: auto !important; width: 100%; max-width: 300px; }
+        }
+
+        .cover-desc {
+            max-width: 720px;
+            font-size: 14px;
+            line-height: 1.55;
+            color: #C8E6C9;
+            margin-bottom: 18px;
+            background: rgba(0, 0, 0, 0.4);
+            padding: 12px;
+            border-radius: 8px;
+            border-left: 4px solid var(--slu-gold);
+            text-align: left;
+        }
+
+        .char-select-title {
+            font-size: 14px;
+            color: var(--slu-gold);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .char-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            width: 100%;
+            margin-bottom: 12px;
+        }
+
+        .char-card {
+            background: rgba(0, 0, 0, 0.5);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            padding: 12px 8px;
+            cursor: pointer;
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font: inherit;
+            color: inherit;
+        }
+
+        .char-card:hover { border-color: var(--slu-gold); transform: translateY(-5px) rotate(-1deg); }
+        .char-card:focus-visible { outline: 3px solid var(--accent-glow); }
+
+        .char-card.selected {
+            border-color: var(--accent-glow);
+            background: rgba(0, 75, 35, 0.65);
+            box-shadow: 0 0 18px rgba(0, 255, 102, 0.5);
+            animation: pop 0.35s ease;
+        }
+        @keyframes pop { 40% { transform: scale(1.08); } }
+
+        .char-avatar {
+            width: 84px;
+            height: 84px;
+            border-radius: 50%;
+            margin-bottom: 8px;
+            background: #000;
+            border: 2px solid var(--slu-gold);
+            overflow: hidden;
+        }
+
+        .char-avatar img, .avatar-box img { width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; }
+
+        .char-name { font-size: 13px; font-weight: bold; color: #FFF; margin-bottom: 2px; }
+        .char-role { font-size: 10px; color: var(--accent-glow); text-align: center; }
+
+        .perk-panel {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.45);
+            border: 1px dashed var(--slu-gold);
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-bottom: 20px;
+            font-size: 13px;
+            line-height: 1.5;
+            text-align: left;
+            min-height: 66px;
+        }
+        .perk-panel b { color: var(--slu-gold); }
+        .perk-panel .ab { color: var(--accent-glow); font-weight: bold; }
+
+        .start-btn {
+            background: linear-gradient(135deg, var(--slu-gold), #FFA000);
+            color: #000;
+            font-size: 18px;
+            font-weight: bold;
+            padding: 14px 40px;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(255, 184, 0, 0.6);
+            transition: all 0.3s ease;
+            letter-spacing: 1px;
+            animation: pulse 2s ease-in-out infinite;
+        }
+        @keyframes pulse { 50% { box-shadow: 0 0 34px rgba(255, 184, 0, 0.95); transform: scale(1.03); } }
+        .start-btn:hover {
+            transform: scale(1.07);
+            box-shadow: 0 0 30px rgba(0, 255, 102, 0.8);
+            background: linear-gradient(135deg, var(--accent-glow), #00CC55);
+            animation: none;
+        }
+        .start-btn:active { transform: scale(0.97); }
+
+        /* ---------- MAIN HUD ---------- */
+        .main-game { display: none; animation: fadeUp 0.5s ease both; }
+
+        .hud-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 2px solid var(--slu-gold);
+            padding-bottom: 12px;
+            margin-bottom: 14px;
+        }
+
+        .hud-title { color: var(--slu-gold); font-size: 20px; font-weight: bold; margin: 0; }
+        .hud-right { display: flex; align-items: center; gap: 10px; }
+
+        .chapter-badge {
+            background-color: var(--slu-green);
+            color: var(--accent-glow);
+            border: 1px solid var(--accent-glow);
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .icon-btn {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid var(--slu-gold);
+            color: var(--slu-gold);
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 15px;
+            transition: transform 0.15s ease, background 0.15s ease;
+        }
+        .icon-btn:hover { background: var(--slu-gold); color: #000; transform: scale(1.1); }
+
+        /* YELLOW BRICK ROAD PROGRESS */
+        .road {
+            display: flex;
+            align-items: center;
+            margin: 0 8px 16px;
+        }
+        .road-stop { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 56px; flex: none; }
+        .road-dot {
+            width: 28px; height: 28px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 12px; font-weight: bold;
+            background: #11261A;
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            color: #6f8f78;
+            transition: all 0.4s ease;
+        }
+        .road-label { font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px; color: #6f8f78; }
+        .road-stop.done .road-dot { background: var(--slu-gold); border-color: var(--slu-gold); color: #000; }
+        .road-stop.done .road-label { color: var(--slu-gold); }
+        .road-stop.active .road-dot {
+            background: var(--slu-green); border-color: var(--accent-glow); color: var(--accent-glow);
+            box-shadow: 0 0 14px var(--accent-glow); animation: pulseDot 1.4s ease-in-out infinite;
+        }
+        .road-stop.active .road-label { color: var(--accent-glow); }
+        @keyframes pulseDot { 50% { transform: scale(1.18); } }
+        .road-line {
+            flex: 1; height: 5px; border-radius: 3px;
+            background: repeating-linear-gradient(90deg, #1d3a28 0 10px, #11261A 10px 14px);
+            position: relative; overflow: hidden;
+        }
+        .road-line::after {
+            content: ''; position: absolute; inset: 0;
+            background: repeating-linear-gradient(90deg, var(--slu-gold) 0 10px, #b88300 10px 14px);
+            transform: scaleX(0); transform-origin: left; transition: transform 0.7s ease;
+        }
+        .road-line.done::after { transform: scaleX(1); }
+
+        /* GAUGES */
+        .gauges-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
+
+        .gauge-card {
+            background: rgba(0, 0, 0, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 10px;
+            border-radius: 10px;
+            position: relative;
+            transition: box-shadow 0.3s ease, border-color 0.3s ease;
+        }
+        .gauge-card.flash-up { animation: flashUp 0.8s ease; }
+        .gauge-card.flash-down { animation: flashDown 0.8s ease; }
+        .gauge-card.danger { border-color: var(--alert-red); animation: dangerPulse 1.2s ease-in-out infinite; }
+        @keyframes flashUp { 40% { box-shadow: 0 0 22px var(--accent-glow); transform: translateY(-3px); } }
+        @keyframes flashDown { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } 50% { box-shadow: 0 0 22px var(--alert-red); } }
+        @keyframes dangerPulse { 50% { box-shadow: 0 0 16px rgba(255, 77, 77, 0.7); } }
+
+        .gauge-label {
+            font-size: 11px; color: #A0C8A0; text-transform: uppercase;
+            display: flex; justify-content: space-between; margin-bottom: 6px;
+        }
+        .gauge-label .num { color: #FFF; font-weight: bold; font-variant-numeric: tabular-nums; }
+
+        .bar-container {
+            height: 12px; background: #1A3323; border-radius: 6px; overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.2); position: relative;
+        }
+        .bar-container::after { /* danger threshold tick at 35% */
+            content: ''; position: absolute; left: 35%; top: 0; bottom: 0; width: 1px;
+            background: rgba(255, 255, 255, 0.35);
+        }
+        .bar-fill {
+            height: 100%; width: 50%; background: var(--accent-glow);
+            transition: width 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2), background-color 0.4s ease;
+            background-image: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
+            background-size: 60px 100%; background-repeat: no-repeat;
+            animation: sweep 2.6s linear infinite;
+        }
+        @keyframes sweep { from { background-position: -60px 0; } to { background-position: 300px 0; } }
+
+        .delta {
+            position: absolute; right: 12px; top: 4px;
+            font-weight: 800; font-size: 18px; pointer-events: none;
+            animation: floatUp 1.3s ease-out forwards; text-shadow: 0 0 8px currentColor;
+        }
+        .delta.up { color: var(--accent-glow); }
+        .delta.dn { color: var(--alert-red); }
+        @keyframes floatUp {
+            from { opacity: 1; transform: translateY(0) scale(1.4); }
+            to { opacity: 0; transform: translateY(-34px) scale(1); }
+        }
+
+        /* NEWS */
+        .news-banner {
+            display: none;
+            background: linear-gradient(90deg, #8B0000, #B22222);
+            border: 2px solid var(--warn-yellow);
+            color: #FFF; padding: 9px 14px; border-radius: 8px;
+            margin-bottom: 14px; font-size: 13px;
+            animation: slideIn 0.5s ease both;
+        }
+        .news-banner .live {
+            display: inline-block; background: #FFF; color: #B22222; font-size: 10px; font-weight: 800;
+            padding: 1px 6px; border-radius: 4px; margin-right: 8px; animation: blink 1s steps(2) infinite;
+        }
+        @keyframes blink { 50% { opacity: 0.3; } }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(-30px); } to { opacity: 1; transform: translateX(0); } }
+
+        /* DIALOGUE */
+        .dialogue-wrapper {
+            display: flex; gap: 18px;
+            background: rgba(0, 0, 0, 0.45);
+            border: 1px solid var(--slu-gold);
+            border-radius: 12px; padding: 15px; margin-bottom: 14px;
+            align-items: center; cursor: pointer; position: relative; min-height: 124px;
+        }
+        .skip-hint { position: absolute; right: 12px; bottom: 6px; font-size: 10px; color: #7ea88a; opacity: 0; transition: opacity 0.3s; }
+        .dialogue-wrapper.typing .skip-hint { opacity: 1; }
+
+        .avatar-box {
+            width: 110px; height: 110px; min-width: 110px; background: #000;
+            border: 2px solid var(--slu-gold); border-radius: 50%;
+            box-shadow: 0 0 12px rgba(0, 255, 102, 0.4); overflow: hidden;
+        }
+        .avatar-box.swap { animation: avatarIn 0.45s ease; }
+        .avatar-box.talking { animation: talk 0.5s ease-in-out infinite; }
+        @keyframes avatarIn { from { transform: scale(0.4) rotate(-25deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+        @keyframes talk { 50% { transform: translateY(-4px) scale(1.04); } }
+
+        .dialogue-content { flex-grow: 1; }
+        .speaker-tag {
+            color: var(--slu-gold); font-weight: bold; font-size: 13px;
+            text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px;
+        }
+        .dialogue-text { font-size: 15px; line-height: 1.55; margin: 0; color: #E8F5E9; }
+        .cursor::after { content: '▌'; color: var(--accent-glow); animation: blink 0.8s steps(2) infinite; margin-left: 2px; }
+
+        /* ABILITY + INVENTORY */
+        .toolbar { display: flex; gap: 12px; align-items: stretch; margin-bottom: 14px; }
+        .inventory-card {
+            flex: 1; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 184, 0, 0.3);
+            border-radius: 8px; padding: 8px 12px;
+        }
+        .inventory-title { font-size: 10px; color: var(--slu-gold); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px; font-weight: bold; }
+        .inventory-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+        .policy-tag {
+            background: #1B3B2B; color: var(--accent-glow); border: 1px solid var(--accent-glow);
+            font-size: 11px; padding: 3px 8px; border-radius: 4px; animation: tagPop 0.5s ease both;
+        }
+        .policy-tag.empty { background: #333; color: #aaa; border-color: #555; animation: none; }
+        @keyframes tagPop { 0% { transform: scale(0); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
+
+        .ability-btn {
+            min-width: 170px; background: linear-gradient(135deg, #5b21b6, #7c3aed);
+            border: 2px solid #c4b5fd; color: #FFF; border-radius: 10px; padding: 8px 12px;
+            cursor: pointer; font: inherit; font-size: 12px; font-weight: bold; text-align: center;
+            transition: transform 0.15s ease, box-shadow 0.15s ease; line-height: 1.3;
+        }
+        .ability-btn small { display: block; font-weight: normal; opacity: 0.85; font-size: 10px; }
+        .ability-btn:not(:disabled):hover { transform: translateY(-3px); box-shadow: 0 0 18px rgba(167, 139, 250, 0.9); }
+        .ability-btn:not(:disabled) { animation: abilityReady 2s ease-in-out infinite; }
+        @keyframes abilityReady { 50% { box-shadow: 0 0 14px rgba(167, 139, 250, 0.8); } }
+        .ability-btn:disabled { filter: grayscale(1); opacity: 0.45; cursor: not-allowed; }
+
+        /* CHOICES */
+        .choices-grid { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; min-height: 40px; }
+
+        .choice-btn {
+            display: flex; align-items: center; gap: 14px;
+            background: linear-gradient(135deg, rgba(0, 75, 35, 0.95), rgba(0, 43, 20, 0.95));
+            color: #FFF; border: 2px solid var(--slu-gold); padding: 12px 16px;
+            font: inherit; font-size: 14px; line-height: 1.4; border-radius: 10px;
+            cursor: pointer; text-align: left; position: relative; overflow: hidden;
+            opacity: 0; animation: choiceIn 0.5s ease forwards;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+        }
+        @keyframes choiceIn { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: translateX(0); } }
+        .choice-btn::before { /* shine sweep */
+            content: ''; position: absolute; top: 0; left: -80%; width: 50%; height: 100%;
+            background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.25), transparent);
+            transform: skewX(-20deg); transition: left 0.5s ease;
+        }
+        .choice-btn:hover:not(:disabled)::before { left: 130%; }
+        .choice-btn:hover:not(:disabled), .choice-btn:focus-visible {
+            background: linear-gradient(135deg, var(--slu-gold), #FFA000); color: #000;
+            transform: translateX(8px) scale(1.01); box-shadow: 0 0 18px rgba(255, 184, 0, 0.6); outline: none;
+        }
+        .choice-btn:active:not(:disabled) { transform: translateX(8px) scale(0.98); }
+        .choice-btn:disabled { cursor: default; }
+        .choice-btn.picked { background: var(--accent-glow); color: #000; border-color: var(--accent-glow); box-shadow: 0 0 24px var(--accent-glow); }
+        .choice-btn.faded { opacity: 0.25 !important; filter: blur(1px); transform: scale(0.97); }
+
+        .keycap {
+            flex: none; width: 30px; height: 30px; border-radius: 7px;
+            background: rgba(0, 0, 0, 0.55); border: 1px solid rgba(255, 255, 255, 0.4);
+            border-bottom-width: 3px; color: var(--slu-gold);
+            display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px;
+        }
+        .choice-btn:hover:not(:disabled) .keycap { background: #000; }
+        .choice-text { flex: 1; }
+        .fx { display: none; flex: none; gap: 5px; flex-wrap: wrap; justify-content: flex-end; max-width: 160px; }
+        .choices-grid.reveal .fx { display: flex; animation: fadeUp 0.5s ease both; }
+        .chip { font-size: 11px; font-weight: bold; padding: 2px 6px; border-radius: 5px; background: rgba(0, 0, 0, 0.7); }
+        .chip.up { color: var(--accent-glow); border: 1px solid var(--accent-glow); }
+        .chip.dn { color: #ff8a8a; border: 1px solid var(--alert-red); }
+
+        /* CHAPTER SPLASH */
+        .splash {
+            position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; text-align: center; padding: 20px;
+            background: radial-gradient(circle, rgba(0, 75, 35, 0.97), rgba(3, 15, 7, 0.99));
+            opacity: 0; pointer-events: none; transition: opacity 0.35s ease; cursor: pointer;
+        }
+        .splash.show { opacity: 1; pointer-events: auto; }
+        .splash .sp-num { color: var(--accent-glow); letter-spacing: 8px; font-size: 14px; font-weight: bold; }
+        .splash .sp-title { color: var(--slu-gold); font-size: 34px; font-weight: 800; margin-top: 8px; text-shadow: 0 0 18px rgba(255, 184, 0, 0.7); }
+        .splash.show .sp-num { animation: fadeUp 0.5s ease both; }
+        .splash.show .sp-title { animation: zoomIn 0.6s 0.15s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+        @keyframes zoomIn { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: scale(1); } }
+        .splash .sp-line { width: 0; height: 3px; background: var(--slu-gold); margin-top: 14px; animation: grow 1s 0.3s ease forwards; }
+        @keyframes grow { to { width: 220px; } }
+
+        /* POLICY TOAST */
+        .toast {
+            position: absolute; top: 14px; left: 50%; transform: translate(-50%, -140%); z-index: 50;
+            background: linear-gradient(135deg, var(--slu-gold), #FFA000); color: #000;
+            font-weight: 800; font-size: 13px; padding: 9px 20px; border-radius: 30px;
+            box-shadow: 0 0 24px rgba(255, 184, 0, 0.9); transition: transform 0.5s cubic-bezier(0.2, 1.4, 0.4, 1);
+            white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis;
+        }
+        .toast.show { transform: translate(-50%, 0); }
+
+        /* ENDING PANEL */
+        .end-panel {
+            display: none; text-align: center; background: rgba(0, 0, 0, 0.5);
+            border: 2px solid var(--slu-gold); border-radius: 14px; padding: 18px; margin-bottom: 14px;
+            animation: fadeUp 0.6s ease both;
+        }
+        .stars { font-size: 44px; letter-spacing: 6px; margin-bottom: 4px; }
+        .star { display: inline-block; color: #2a4636; transition: color 0.3s; }
+        .star.on { color: var(--slu-gold); text-shadow: 0 0 18px var(--slu-gold); animation: starPop 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+        @keyframes starPop { from { transform: scale(0) rotate(-180deg); } to { transform: scale(1) rotate(0); } }
+        .end-rating { font-size: 18px; font-weight: bold; color: var(--accent-glow); margin-bottom: 10px; }
+        .end-stats { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 14px; }
+        .end-stat { background: rgba(255, 255, 255, 0.07); border-radius: 8px; padding: 6px 12px; font-size: 12px; }
+        .end-stat b { color: var(--slu-gold); font-size: 16px; display: block; }
+        .restart-game-btn {
+            background: transparent; border: 2px solid var(--accent-glow); color: var(--accent-glow);
+            padding: 10px 26px; border-radius: 30px; cursor: pointer; font-weight: bold; font: inherit; font-size: 14px;
+            transition: all 0.2s ease;
+        }
+        .restart-game-btn:hover { background: var(--accent-glow); color: #000; transform: scale(1.06); box-shadow: 0 0 20px var(--accent-glow); }
+
+        .hud-footer {
+            display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+            font-size: 12px; color: #A0C8A0; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 10px;
+        }
+
+        @media (max-width: 640px) {
+            .char-grid { grid-template-columns: repeat(2, 1fr); }
+            .toolbar { flex-direction: column; }
+            .fx { display: none !important; }
+            .choices-grid.reveal .fx { display: flex !important; }
+            .road-stop { width: 44px; }
+            .splash .sp-title { font-size: 24px; }
+            .gauge-label { font-size: 10px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="bgCanvas" class="layer"></canvas>
+<canvas id="fxCanvas" class="layer"></canvas>
+
+<div class="game-container" id="gameContainer">
+
+    <!-- COVER SCREEN -->
+    <div class="cover-screen" id="coverScreen">
+        <div class="cover-title">WELCOME TO OZ</div>
+        <div class="cover-subtitle">Southeastern Louisiana University • AI Governance Simulation</div>
+
+        <div class="stage">
+        <div class="castle-container">
+            <svg width="100%" height="100%" viewBox="0 -20 500 320" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="250" cy="150" r="130" fill="#00FF66" opacity="0.15" />
+                <rect x="130" y="80" width="30" height="150" fill="#004B23" stroke="#FFB800" stroke-width="2"/>
+                <polygon points="130,80 145,30 160,80" fill="#FFB800"/>
+                <rect x="340" y="80" width="30" height="150" fill="#004B23" stroke="#FFB800" stroke-width="2"/>
+                <polygon points="340,80 355,30 370,80" fill="#FFB800"/>
+                <rect x="160" y="120" width="180" height="110" fill="#0D2216" stroke="#FFB800" stroke-width="2"/>
+                <rect x="210" y="50" width="80" height="180" fill="#004B23" stroke="#FFB800" stroke-width="3"/>
+                <polygon points="210,50 250,5 290,50" fill="#FFB800"/>
+                <line x1="250" y1="5" x2="250" y2="-15" stroke="#FFB800" stroke-width="2"/>
+                <polygon class="flag" points="250,-15 275,-8 250,-1" fill="#00FF66"/>
+                <rect class="window-lit" x="235" y="80" width="30" height="40" rx="15" fill="#FFB800" opacity="0.9"/>
+                <rect class="window-lit" x="180" y="140" width="20" height="30" rx="10" fill="#00FF66" opacity="0.8" style="animation-delay:.6s"/>
+                <rect class="window-lit" x="300" y="140" width="20" height="30" rx="10" fill="#00FF66" opacity="0.8" style="animation-delay:1.2s"/>
+                <path d="M 225 230 A 25 25 0 0 1 275 230 L 275 230 L 225 230 Z" fill="#FFB800"/>
+                <text x="250" y="215" font-family="'Segoe UI', sans-serif" font-weight="900" font-size="34" fill="#004B23" text-anchor="middle">S</text>
+            </svg>
+        </div>
+
+            <div class="widget w1" style="--c:#FFB800;--d:.1s;--r:-3deg"><span class="w-ico">📜</span><span><b>The Story</b>Wizard magic... or just code?</span></div>
+            <div class="widget w2" style="--c:#00FF66;--d:.3s;--r:2deg"><span class="w-ico">🎯</span><span><b>Your Goal</b>Survive 5 chapters</span></div>
+            <div class="widget w3" style="--c:#7CFFB2;--d:.5s;--r:-2deg"><span class="w-ico">🔍</span><span><b>Transparency</b>Show the curtain</span></div>
+            <div class="widget w4" style="--c:#FFD700;--d:.2s;--r:3deg"><span class="w-ico">🤝</span><span><b>Public Trust</b>Keep it high</span></div>
+            <div class="widget w5" style="--c:#66E0FF;--d:.4s;--r:-3deg"><span class="w-ico">📊</span><span><b>Accuracy</b>Get it right</span></div>
+            <div class="widget w6" style="--c:#C4B5FD;--d:.6s;--r:2deg"><span class="w-ico">⭐</span><span><b>Win Big</b>3 stars · 4 endings</span></div>
+        </div>
+
+        <div class="cover-tagline">"Pay no attention to the algorithm behind the curtain... or <u>do</u>."</div>
+
+
+        <div class="char-select-title">Choose Your Playable Persona:</div>
+        <div class="char-grid" id="charGrid"></div>
+        <div class="perk-panel" id="perkPanel"></div>
+
+        <button class="start-btn" id="startBtn">▶ START ETHICS SIMULATION</button>
+    </div>
+
+    <!-- MAIN GAME -->
+    <div class="main-game" id="mainGame">
+        <div class="hud-header">
+            <h1 class="hud-title">BEHIND THE EMERALD DESK</h1>
+            <div class="hud-right">
+                <span class="chapter-badge" id="chapterBadge">CHAPTER 1</span>
+                <button class="icon-btn" id="muteBtn" title="Toggle sound" aria-label="Toggle sound">🔊</button>
+            </div>
+        </div>
+
+        <div class="road" id="road"></div>
+        <div class="gauges-grid" id="gauges"></div>
+
+        <div class="news-banner" id="newsBanner">
+            <span class="live">LIVE</span><strong>BREAKING CAMPUS NEWS:</strong> <span id="newsText"></span>
+        </div>
+
+        <div class="dialogue-wrapper" id="dialogueWrapper" title="Click to skip text">
+            <div class="avatar-box" id="avatarBox"></div>
+            <div class="dialogue-content">
+                <div class="speaker-tag" id="speakerTag"></div>
+                <p class="dialogue-text" id="dialogueText"></p>
+            </div>
+            <span class="skip-hint">click or press Space to skip ▸▸</span>
+        </div>
+
+        <div class="toolbar">
+            <div class="inventory-card">
+                <div class="inventory-title">Active Policy Charter / Unlocked Protocols</div>
+                <div class="inventory-tags" id="inventoryTags"></div>
+            </div>
+            <button class="ability-btn" id="abilityBtn" disabled></button>
+        </div>
+
+        <div class="choices-grid" id="choicesGrid"></div>
+
+        <div class="end-panel" id="endPanel">
+            <div class="stars" id="stars"></div>
+            <div class="end-rating" id="endRating"></div>
+            <div class="end-stats" id="endStats"></div>
+            <button class="restart-game-btn" id="restartBtn">↺ Play Again</button>
+        </div>
+
+        <div class="hud-footer">
+            <span>Location: Hammond, LA &nbsp;•&nbsp; Keys: <b>1</b>/<b>2</b> or <b>A</b>/<b>B</b> to choose, <b>Space</b> to skip text</span>
+            <span id="policyLog">Stage: Chapter 1 of 5</span>
+        </div>
+    </div>
+
+    <div class="splash" id="splash"></div>
+    <div class="toast" id="toast"></div>
+</div>
+
+<script>
+(function () {
+    'use strict';
+
+    /* ================= AUDIO ================= */
+    let audioCtx = null;
+    let muted = false;
+
+    function getCtx() {
+        if (!audioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            audioCtx = new AC();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+    }
+
+    function tone(freq, start, dur, type, vol) {
+        const ctx = getCtx();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type || 'sine';
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        const t = ctx.currentTime + start;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(vol || 0.1, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.start(t);
+        osc.stop(t + dur + 0.02);
+    }
+
+    function playSound(type) {
+        if (muted) return;
+        try {
+            if (type === 'click') { tone(440, 0, 0.08, 'sine', 0.1); tone(880, 0.04, 0.08, 'sine', 0.08); }
+            else if (type === 'good') { tone(523, 0, 0.12, 'triangle', 0.12); tone(659, 0.1, 0.18, 'triangle', 0.12); }
+            else if (type === 'bad') { tone(300, 0, 0.15, 'sawtooth', 0.09); tone(220, 0.12, 0.25, 'sawtooth', 0.09); }
+            else if (type === 'alert') { tone(220, 0, 0.15, 'sawtooth', 0.12); tone(180, 0.15, 0.2, 'sawtooth', 0.12); }
+            else if (type === 'unlock') { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.07, 0.2, 'triangle', 0.11)); }
+            else if (type === 'ability') { [392, 523, 659, 784].forEach((f, i) => tone(f, i * 0.06, 0.25, 'sine', 0.12)); }
+            else if (type === 'chapter') { tone(262, 0, 0.3, 'triangle', 0.1); tone(392, 0.15, 0.4, 'triangle', 0.1); }
+            else if (type === 'win') { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.11, 0.3, 'triangle', 0.12)); }
+            else if (type === 'lose') { [330, 262, 196, 131].forEach((f, i) => tone(f, i * 0.2, 0.4, 'sawtooth', 0.09)); }
+            else if (type === 'star') { tone(880 + Math.random() * 300, 0, 0.25, 'sine', 0.1); }
+        } catch (e) { /* audio is optional */ }
+    }
+
+    /* ================= PARTICLES ================= */
+    const bgC = document.getElementById('bgCanvas');
+    const fxC = document.getElementById('fxCanvas');
+    const bgX = bgC.getContext('2d');
+    const fxX = fxC.getContext('2d');
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function resizeCanvases() {
+        bgC.width = fxC.width = window.innerWidth;
+        bgC.height = fxC.height = window.innerHeight;
+    }
+    resizeCanvases();
+    window.addEventListener('resize', resizeCanvases);
+
+    const sparks = Array.from({ length: 55 }, () => ({
+        x: Math.random() * window.innerWidth,
+        y: Math.random() * window.innerHeight,
+        r: Math.random() * 2.2 + 0.6,
+        vx: (Math.random() - 0.5) * 0.25,
+        vy: -(Math.random() * 0.5 + 0.12),
+        ph: Math.random() * 6.28,
+        gold: Math.random() < 0.35
+    }));
+    const bits = [];
+
+    function burst(x, y, colors, n, power) {
+        if (reduceMotion) return;
+        for (let i = 0; i < n; i++) {
+            const a = Math.random() * 6.28;
+            const s = Math.random() * (power || 6) + 1.5;
+            bits.push({
+                x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 2, g: 0.16,
+                life: 0, max: 50 + Math.random() * 40,
+                c: colors[Math.floor(Math.random() * colors.length)],
+                s: Math.random() * 4 + 2, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4
+            });
+        }
+    }
+
+    function confetti() {
+        if (reduceMotion) return;
+        const colors = ['#FFB800', '#00FF66', '#FFFFFF', '#FFD700', '#7CFFB2'];
+        for (let i = 0; i < 160; i++) {
+            bits.push({
+                x: Math.random() * window.innerWidth, y: -20 - Math.random() * 200,
+                vx: (Math.random() - 0.5) * 2, vy: Math.random() * 3 + 2, g: 0.03,
+                life: 0, max: 170 + Math.random() * 90,
+                c: colors[Math.floor(Math.random() * colors.length)],
+                s: Math.random() * 6 + 3, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3
+            });
+        }
+    }
+
+    function frame(t) {
+        bgX.clearRect(0, 0, bgC.width, bgC.height);
+        if (!reduceMotion) {
+            sparks.forEach(p => {
+                p.x += p.vx + Math.sin(t / 1400 + p.ph) * 0.15;
+                p.y += p.vy;
+                if (p.y < -10) { p.y = bgC.height + 10; p.x = Math.random() * bgC.width; }
+                bgX.globalAlpha = 0.25 + 0.35 * Math.abs(Math.sin(t / 900 + p.ph));
+                bgX.fillStyle = p.gold ? '#FFB800' : '#00FF66';
+                bgX.beginPath();
+                bgX.arc(p.x, p.y, p.r, 0, 6.28);
+                bgX.fill();
+            });
+        }
+        fxX.clearRect(0, 0, fxC.width, fxC.height);
+        for (let i = bits.length - 1; i >= 0; i--) {
+            const b = bits[i];
+            b.life++;
+            b.vy += b.g; b.x += b.vx; b.y += b.vy; b.rot += b.vr;
+            if (b.life > b.max || b.y > fxC.height + 20) { bits.splice(i, 1); continue; }
+            fxX.globalAlpha = Math.max(0, 1 - b.life / b.max);
+            fxX.fillStyle = b.c;
+            fxX.save();
+            fxX.translate(b.x, b.y);
+            fxX.rotate(b.rot);
+            fxX.fillRect(-b.s / 2, -b.s / 2, b.s, b.s * 0.6);
+            fxX.restore();
+        }
+        fxX.globalAlpha = 1;
+        requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+
+    function burstAtElement(el, colors, n, power) {
+        const r = el.getBoundingClientRect();
+        burst(r.left + r.width / 2, r.top + r.height / 2, colors, n, power);
+    }
+
+    /* ================= DATA ================= */
+    const GAUGES = [
+        { key: 'transparency', icon: '🔍', label: 'Transparency' },
+        { key: 'trust',        icon: '🤝', label: 'Public Trust' },
+        { key: 'accuracy',     icon: '🎯', label: 'Accuracy' }
+    ];
+
+    const ROAD_LABELS = ['Launch', 'Data', 'Fairness', 'Security', 'Address'];
+
+    const characterProfiles = {
+        wizard: {
+            name: "The Wizard", role: "President Wainwright",
+            title: "President Wainwright (The Wizard)",
+            start: { transparency: 50, trust: 50, accuracy: 50 },
+            perk: "Balanced start: 50 / 50 / 50.",
+            abilityName: "Pull the Curtain", abilityDesc: "Reveal the effects of both options",
+            intro: "\"Welcome to Sims Memorial Library! Everyone on campus thinks our new campus AI system, 'The Emerald Engine', works like pure wizard magic. But I know what's really behind the curtain: human code, training data, and complex algorithms. Help me manage its ethical rollout.\"",
+            imgHTML: `<svg viewBox="0 0 100 100" width="100%" height="100%">
+                <circle cx="50" cy="50" r="50" fill="#004B23"/>
+                <path d="M 50 10 C 40 30, 20 42, 10 45 L 90 45 C 80 42, 60 30, 50 10 Z" fill="#003318" stroke="#FFB800" stroke-width="2"/>
+                <polygon points="50,5 25,45 75,45" fill="#004B23" stroke="#FFB800" stroke-width="2"/>
+                <circle cx="50" cy="62" r="20" fill="#E8C39E"/>
+                <path d="M 32 62 C 32 88, 68 88, 68 62 C 60 82, 40 82, 32 62 Z" fill="#E0E0E0"/>
+                <circle cx="43" cy="58" r="3" fill="#000"/>
+                <circle cx="57" cy="58" r="3" fill="#000"/>
+                <circle cx="43" cy="58" r="6" fill="none" stroke="#FFB800" stroke-width="1.5"/>
+                <circle cx="57" cy="58" r="6" fill="none" stroke="#FFB800" stroke-width="1.5"/>
+                <line x1="49" y1="58" x2="51" y2="58" stroke="#FFB800" stroke-width="1.5"/>
+            </svg>`
+        },
+        dorothy: {
+            name: "Dorothy Gale", role: "SGA President",
+            title: "Dorothy Gale (SGA Student President)",
+            start: { transparency: 45, trust: 62, accuracy: 50 },
+            perk: "Students already like you: Trust starts at 62, Transparency at 45.",
+            abilityName: "Rally Students", abilityDesc: "+12 Public Trust right now",
+            ability: { trust: 12 },
+            intro: "\"As Student Body President, I represent every student on campus. The Emerald Engine has immense potential, but we need transparent data ethics, clear guidelines, and human privacy protections so students don't get lost in the technological storm!\"",
+            imgHTML: `<svg viewBox="0 0 100 100" width="100%" height="100%">
+                <circle cx="50" cy="50" r="50" fill="#004B23"/>
+                <path d="M 20 40 C 20 15, 80 15, 80 40 L 85 80 L 75 80 L 70 50 L 30 50 L 25 80 L 15 80 Z" fill="#4A2E10"/>
+                <circle cx="50" cy="50" r="22" fill="#F5CBA7"/>
+                <circle cx="25" cy="45" r="5" fill="#D32F2F"/>
+                <circle cx="75" cy="45" r="5" fill="#D32F2F"/>
+                <circle cx="42" cy="48" r="3" fill="#2E1804"/>
+                <circle cx="58" cy="48" r="3" fill="#2E1804"/>
+                <path d="M 43 58 Q 50 64 57 58" stroke="#D32F2F" stroke-width="2" fill="none"/>
+            </svg>`
+        },
+        scarecrow: {
+            name: "The Scarecrow", role: "Lead AI Researcher",
+            title: "The Scarecrow (Lead AI Scientist)",
+            start: { transparency: 40, trust: 45, accuracy: 66 },
+            perk: "Technical powerhouse: Accuracy starts at 66, but Transparency at 40 and Trust at 45.",
+            abilityName: "Run Diagnostics", abilityDesc: "+12 Accuracy right now",
+            ability: { accuracy: 12 },
+            intro: "\"If I only had a brain... wait, I built one! I lead the technical development of The Emerald Engine. My goal is maximum algorithmic precision, robust training data, and high-performance Machine Learning across campus operations!\"",
+            imgHTML: `<svg viewBox="0 0 100 100" width="100%" height="100%">
+                <circle cx="50" cy="50" r="50" fill="#004B23"/>
+                <path d="M 15 45 L 85 45 L 65 15 L 45 10 Z" fill="#795548" stroke="#FFB800" stroke-width="2"/>
+                <circle cx="50" cy="58" r="22" fill="#D4AC0D"/>
+                <line x1="38" y1="54" x2="46" y2="54" stroke="#3E2723" stroke-width="3"/>
+                <line x1="54" y1="54" x2="62" y2="54" stroke="#3E2723" stroke-width="3"/>
+                <path d="M 38 68 L 62 68" stroke="#3E2723" stroke-width="2.5" stroke-dasharray="3,3"/>
+                <polygon points="50,58 46,63 54,63" fill="#E67E22"/>
+            </svg>`
+        },
+        tinman: {
+            name: "Tin Woodman", role: "Ethics Board Chair",
+            title: "Tin Woodman (Campus Ethics Officer)",
+            start: { transparency: 62, trust: 50, accuracy: 44 },
+            perk: "Ethics first: Transparency starts at 62, but Accuracy only 44.",
+            abilityName: "Ethics Review", abilityDesc: "+12 Transparency right now",
+            ability: { transparency: 12 },
+            intro: "\"Technology without a heart is dangerous. As SLU Ethics Officer, I monitor bias, human empathy, and structural fairness in automated decision systems. Let's ensure human dignity remains at the center of innovation.\"",
+            imgHTML: `<svg viewBox="0 0 100 100" width="100%" height="100%">
+                <circle cx="50" cy="50" r="50" fill="#004B23"/>
+                <polygon points="50,5 42,32 58,32" fill="#90A4AE" stroke="#37474F" stroke-width="2"/>
+                <rect x="30" y="30" width="40" height="6" rx="2" fill="#78909C"/>
+                <circle cx="50" cy="58" r="22" fill="#B0BEC5" stroke="#37474F" stroke-width="2"/>
+                <circle cx="41" cy="54" r="4" fill="#263238"/>
+                <circle cx="59" cy="54" r="4" fill="#263238"/>
+                <rect x="38" y="66" width="24" height="4" rx="2" fill="#37474F"/>
+                <path d="M 36 45 Q 40 50 36 65" stroke="#FFF" stroke-width="2" fill="none" opacity="0.6"/>
+            </svg>`
+        }
+    };
+
+    /* Use the real character art (wide scenes) cropped/zoomed onto each face.
+       Falls back to the drawn SVG portrait if an image fails to load. */
+    const portraitArt = {
+        wizard:    { src: 'wizard.png',    pos: '50% 0', origin: '50% 30%', scale: 1.6 },
+        dorothy:   { src: 'glinda.png',    pos: '50% 0', origin: '50% 36%', scale: 1.1 }, // placeholder art until a Dorothy image exists
+        scarecrow: { src: 'scarecrow.png', pos: '54% 0', origin: '54% 33%', scale: 1.4 },
+        tinman:    { src: 'tinman.png',    pos: '50% 0', origin: '50% 30%', scale: 1.2 }
+    };
+    Object.keys(portraitArt).forEach(key => {
+        const a = portraitArt[key];
+        const p = characterProfiles[key];
+        p.svgFallback = p.imgHTML;
+        p.imgHTML = `<img src="${a.src}" alt="${p.name}" data-key="${key}" draggable="false" ` +
+            `style="object-position:${a.pos};transform-origin:${a.origin};transform:scale(${a.scale});">`;
+    });
+    document.addEventListener('error', e => {
+        const img = e.target;
+        if (!img || img.tagName !== 'IMG' || !img.dataset.key) return;
+        const p = characterProfiles[img.dataset.key];
+        if (p && p.svgFallback && img.parentElement) img.parentElement.innerHTML = p.svgFallback;
+    }, true);
+
+    const breakingNews = [
+        "A student video claiming 'The Emerald Engine is sentient' goes viral on TikTok!",
+        "The Student Government Association submits a formal inquiry about automated data retention.",
+        "An English professor reports 40% of freshmen turn in papers generated by external chatbots.",
+        "Local Hammond news requests an interview regarding SLU's AI privacy safeguards."
+    ];
+
+    /* Each node: ch (chapter 1-5), title, speaker (advisor), text, two choices.
+       Chapter 1 text comes from the chosen persona's intro. */
+    const storyData = {
+        "ch1": {
+            ch: 1, title: "THE LAUNCH", speaker: "persona", text: null,
+            choiceA: "\"Let's feature the AI as an all-knowing wizard to make students excited about technology.\"",
+            choiceB: "\"Let's pull back the curtain right away and teach students how AI actually works.\"",
+            nextA: "ch2_A", nextB: "ch2_B",
+            deltaA: { transparency: -15, trust: -10, accuracy: 0 },
+            deltaB: { transparency: +20, trust: +15, accuracy: 0 },
+            policyA: "Wizard Marketing Campaign",
+            policyB: "Public AI Literacy Directive"
+        },
+        "ch2_A": {
+            ch: 2, title: "DATA HARVESTING", speaker: "scarecrow",
+            text: "The tech launch was huge, but now the engineering team wants to automatically scrape all private student chat boards and campus email metadata to train 'The Emerald Engine' to be faster.",
+            choiceA: "Approve data scraping. Maximum data makes the AI smarter!",
+            choiceB: "Restrict access. Require opt-in consent and use public academic data only.",
+            nextA: "ch3_scrape", nextB: "ch3_optin",
+            deltaA: { transparency: -20, trust: -25, accuracy: +15 },
+            deltaB: { transparency: +20, trust: +15, accuracy: -5 },
+            policyB: "Student Data Privacy Accord"
+        },
+        "ch2_B": {
+            ch: 2, title: "ALGORITHMIC BIAS", speaker: "tinman",
+            text: "Students love learning about algorithms! However, a hallucination occurred: the AI gave students incorrect scholarship deadlines due to historical dataset bias.",
+            choiceA: "Blame the AI computer system and apologize for the 'glitch'.",
+            choiceB: "Take responsibility, show how developers fixed the data bias, and correct the mistake.",
+            nextA: "ch3_glitch", nextB: "ch3_biasfix",
+            deltaA: { transparency: -15, trust: -20, accuracy: -10 },
+            deltaB: { transparency: +25, trust: +20, accuracy: +15 },
+            policyB: "Algorithmic Bias Audit Mandate"
+        },
+        "ch3_scrape": {
+            ch: 3, title: "AUTOMATED GRADING", speaker: "dorothy",
+            text: "A faculty coalition wants to use the Emerald Engine to auto-grade essay exams to save professors time. However, tests show the system penalizes non-standard prose styles.",
+            choiceA: "Full automation! Efficiency comes first for a modern university.",
+            choiceB: "Mandate human instructor review for all AI-assisted grading.",
+            nextA: "ch4_security", nextB: "ch4_security",
+            deltaA: { transparency: -10, trust: -20, accuracy: -15 },
+            deltaB: { transparency: +15, trust: +20, accuracy: +10 },
+            policyB: "Human-in-the-Loop Grading Directive"
+        },
+        "ch3_optin": {
+            ch: 3, title: "AUTOMATED GRADING", speaker: "dorothy",
+            text: "With privacy protected, professors ask if AI can assist in grading essays. They propose a 'human-in-the-loop' framework where AI drafts feedback, but faculty make final grade decisions.",
+            choiceA: "Approve human-in-the-loop assisted grading with full student disclosure.",
+            choiceB: "Ban AI entirely from essay evaluation and keep grading traditional.",
+            nextA: "ch4_security", nextB: "ch4_security",
+            deltaA: { transparency: +15, trust: +15, accuracy: +10 },
+            deltaB: { transparency: +5, trust: +5, accuracy: 0 },
+            policyA: "Transparent AI Pedagogical Standard"
+        },
+        "ch3_glitch": {
+            ch: 3, title: "ADMISSIONS MODELING", speaker: "tinman",
+            text: "Admissions wants to deploy an AI predictive model to allocate recruitment funds. Critics note the algorithm disadvantages lower-income applicant zip codes based on legacy data.",
+            choiceA: "Run the predictive model as-is to maximize enrollment yield.",
+            choiceB: "Retrain the algorithm with socio-economic fairness weights.",
+            nextA: "ch4_security", nextB: "ch4_security",
+            deltaA: { transparency: -15, trust: -20, accuracy: -10 },
+            deltaB: { transparency: +20, trust: +15, accuracy: +20 },
+            policyB: "Equitable Admissions Standard"
+        },
+        "ch3_biasfix": {
+            ch: 3, title: "ADMISSIONS MODELING", speaker: "scarecrow",
+            text: "Building on our transparency push, Admissions asks to implement an open-source AI model to help match students with institutional grant funding automatically.",
+            choiceA: "Publish the allocation methodology openly on the university website.",
+            choiceB: "Keep the allocation algorithm proprietary to prevent gaming.",
+            nextA: "ch4_security", nextB: "ch4_security",
+            deltaA: { transparency: +25, trust: +20, accuracy: +10 },
+            deltaB: { transparency: -15, trust: -10, accuracy: +5 },
+            policyA: "Open Algorithmic Governance Charter"
+        },
+        "ch4_security": {
+            ch: 4, title: "SURVEILLANCE & SECURITY", speaker: "wizard",
+            text: "Campus Police ask to connect campus security cameras to an AI facial recognition feed to monitor dormitory entry gates automatically.",
+            choiceA: "Deploy facial recognition for maximum physical campus security.",
+            choiceB: "Deny facial recognition. Limit camera AI to non-biometric crowd analytics.",
+            nextA: "ch5_address", nextB: "ch5_address",
+            deltaA: { transparency: -20, trust: -25, accuracy: +10 },
+            deltaB: { transparency: +20, trust: +20, accuracy: -5 },
+            policyB: "Biometric & Surveillance Limit Act"
+        },
+        "ch5_address": {
+            ch: 5, title: "STATE OF THE UNIVERSITY", speaker: "wizard",
+            text: "It is time for the annual State of the University address before the Board of Supervisors! You can shape how the story of 'The Emerald Engine' is told. What will your speech say?",
+            choiceA: "Deliver a polished victory speech. Highlight the wins and skip the controversies.",
+            choiceB: "Give an honest report: share mistakes, lessons learned, and commit to yearly independent audits.",
+            nextA: "END", nextB: "END",
+            deltaA: { transparency: -10, trust: -5, accuracy: 0 },
+            deltaB: { transparency: +10, trust: +10, accuracy: +5 },
+            policyB: "Annual Independent AI Audit"
+        }
+    };
+
+    /* ================= STATE ================= */
+    let selectedCharKey = 'wizard';
+    let stats, unlockedPolicies, abilityUsed, displayedChapter, currentNode, phase, choiceCount;
+    let typeTimer = null, typeFull = '', typeDone = null;
+
+    const $ = id => document.getElementById(id);
+    const container = $('gameContainer');
+    const clamp = v => Math.min(100, Math.max(0, v));
+
+    /* ================= BUILD STATIC UI ================= */
+    function buildCover() {
+        const grid = $('charGrid');
+        Object.keys(characterProfiles).forEach(key => {
+            const p = characterProfiles[key];
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'char-card' + (key === selectedCharKey ? ' selected' : '');
+            b.dataset.key = key;
+            b.innerHTML = `<div class="char-avatar">${p.imgHTML}</div>
+                           <div class="char-name">${p.name}</div>
+                           <div class="char-role">${p.role}</div>`;
+            b.addEventListener('click', () => selectCharacter(key));
+            grid.appendChild(b);
+        });
+        renderPerk();
+    }
+
+    function renderPerk() {
+        const p = characterProfiles[selectedCharKey];
+        $('perkPanel').innerHTML =
+            `<b>${p.name}:</b> ${p.perk}<br><span class="ab">⚡ Special Ability: ${p.abilityName}</span> (one use per game): ${p.abilityDesc}.`;
+    }
+
+    function buildGauges() {
+        $('gauges').innerHTML = GAUGES.map(g => `
+            <div class="gauge-card" id="card-${g.key}">
+                <div class="gauge-label"><span>${g.icon} ${g.label}</span><span class="num" id="val-${g.key}">50%</span></div>
+                <div class="bar-container"><div class="bar-fill" id="bar-${g.key}"></div></div>
+            </div>`).join('');
+    }
+
+    function buildRoad() {
+        $('road').innerHTML = ROAD_LABELS.map((label, i) => `
+            ${i > 0 ? `<div class="road-line" id="line-${i}"></div>` : ''}
+            <div class="road-stop" id="stop-${i + 1}">
+                <div class="road-dot">${i + 1}</div><div class="road-label">${label}</div>
+            </div>`).join('');
+    }
+
+    function updateRoad(ch) {
+        for (let i = 1; i <= 5; i++) {
+            const s = $('stop-' + i);
+            s.classList.toggle('done', i < ch);
+            s.classList.toggle('active', i === ch);
+            if (i > 1) $('line-' + (i - 1)).classList.toggle('done', i <= ch);
+        }
+    }
+
+    /* ================= CHARACTER SELECT / START ================= */
+    function selectCharacter(key) {
+        playSound('click');
+        selectedCharKey = key;
+        document.querySelectorAll('.char-card').forEach(c => c.classList.toggle('selected', c.dataset.key === key));
+        renderPerk();
+        const card = document.querySelector(`.char-card[data-key="${key}"]`);
+        burstAtElement(card, ['#FFB800', '#00FF66'], 18, 4);
+    }
+
+    function startGame() {
+        playSound('chapter');
+        const p = characterProfiles[selectedCharKey];
+        stats = Object.assign({}, p.start);
+        unlockedPolicies = [];
+        abilityUsed = false;
+        displayedChapter = 0;
+        choiceCount = 0;
+        $('coverScreen').style.display = 'none';
+        $('mainGame').style.display = 'block';
+        $('endPanel').style.display = 'none';
+        $('newsBanner').style.display = 'none';
+        renderInventory();
+        updateGauges(true);
+        setupAbilityButton();
+        showNode('ch1');
+    }
+
+    /* ================= GAUGES ================= */
+    function gaugeColor(v) {
+        if (v < 35) return 'var(--alert-red)';
+        if (v < 60) return 'var(--warn-yellow)';
+        return 'var(--accent-glow)';
+    }
+
+    function updateGauges() {
+        GAUGES.forEach(g => {
+            const v = stats[g.key];
+            $('val-' + g.key).textContent = v + '%';
+            const bar = $('bar-' + g.key);
+            bar.style.width = v + '%';
+            bar.style.backgroundColor = gaugeColor(v);
+            $('card-' + g.key).classList.toggle('danger', v < 35);
+        });
+    }
+
+    function applyDeltas(d) {
+        let crossedDanger = false, net = 0;
+        GAUGES.forEach(g => {
+            const dv = d[g.key] || 0;
+            if (!dv) return;
+            const before = stats[g.key];
+            stats[g.key] = clamp(before + dv);
+            const actual = stats[g.key] - before;
+            net += actual;
+            if (before >= 35 && stats[g.key] < 35) crossedDanger = true;
+
+            const card = $('card-' + g.key);
+            card.classList.remove('flash-up', 'flash-down');
+            void card.offsetWidth;
+            card.classList.add(actual >= 0 ? 'flash-up' : 'flash-down');
+
+            const f = document.createElement('span');
+            f.className = 'delta ' + (dv > 0 ? 'up' : 'dn');
+            f.textContent = (dv > 0 ? '+' : '') + dv;
+            card.appendChild(f);
+            f.addEventListener('animationend', () => f.remove());
+
+            burstAtElement(card, dv > 0 ? ['#00FF66', '#FFFFFF'] : ['#FF4D4D', '#FF9A9A'], 10, 3.5);
+        });
+        updateGauges();
+
+        if (net < 0) {
+            container.classList.remove('shake'); void container.offsetWidth; container.classList.add('shake');
+            playSound('bad');
+        } else {
+            container.classList.remove('glow-good'); void container.offsetWidth; container.classList.add('glow-good');
+            playSound('good');
+        }
+        if (crossedDanger) setTimeout(() => playSound('alert'), 250);
+    }
+
+    /* ================= INVENTORY / TOAST ================= */
+    function renderInventory() {
+        $('inventoryTags').innerHTML = unlockedPolicies.length
+            ? unlockedPolicies.map(p => `<span class="policy-tag">✓ ${p}</span>`).join('')
+            : '<span class="policy-tag empty">No Active Policies</span>';
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+        const t = $('toast');
+        t.textContent = msg;
+        t.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+    }
+
+    function addPolicy(name) {
+        if (unlockedPolicies.includes(name)) return;
+        unlockedPolicies.push(name);
+        renderInventory();
+        showToast('🏅 POLICY UNLOCKED: ' + name);
+        playSound('unlock');
+        const tags = $('inventoryTags').lastElementChild;
+        if (tags) burstAtElement(tags, ['#FFB800', '#FFF3B0', '#00FF66'], 26, 5);
+    }
+
+    /* ================= NEWS ================= */
+    function triggerRandomNews(ch) {
+        const banner = $('newsBanner');
+        if (Math.random() > 0.4 && ch < 5) {
+            $('newsText').textContent = breakingNews[Math.floor(Math.random() * breakingNews.length)];
+            banner.style.display = 'none'; void banner.offsetWidth; banner.style.display = 'block';
+        } else {
+            banner.style.display = 'none';
+        }
+    }
+
+    /* ================= SPEAKER / TYPEWRITER ================= */
+    function pickSpeaker(pref) {
+        if (pref === 'persona') return selectedCharKey;
+        if (pref !== selectedCharKey) return pref;
+        return ['wizard', 'tinman', 'scarecrow', 'dorothy'].find(k => k !== selectedCharKey);
+    }
+
+    function setSpeaker(key) {
+        const p = characterProfiles[key];
+        $('speakerTag').textContent = p.title;
+        const box = $('avatarBox');
+        box.innerHTML = p.imgHTML;
+        box.classList.remove('swap'); void box.offsetWidth; box.classList.add('swap');
+    }
+
+    function typeText(text, cb) {
+        clearInterval(typeTimer);
+        const el = $('dialogueText');
+        typeFull = text;
+        typeDone = cb || null;
+        el.textContent = '';
+        el.classList.add('cursor');
+        $('dialogueWrapper').classList.add('typing');
+        $('avatarBox').classList.add('talking');
+        phase = 'typing';
+        let i = 0;
+        typeTimer = setInterval(() => {
+            i += 2;
+            el.textContent = typeFull.slice(0, i);
+            if (i >= typeFull.length) finishTyping();
+        }, 16);
+    }
+
+    function finishTyping() {
+        if (phase !== 'typing') return;
+        clearInterval(typeTimer);
+        const el = $('dialogueText');
+        el.textContent = typeFull;
+        el.classList.remove('cursor');
+        $('dialogueWrapper').classList.remove('typing');
+        $('avatarBox').classList.remove('talking');
+        phase = 'idle';
+        const cb = typeDone;
+        typeDone = null;
+        if (cb) cb();
+    }
+
+    /* ================= CHAPTER SPLASH ================= */
+    function showSplash(num, title, cb) {
+        phase = 'splash';
+        playSound('chapter');
+        const s = $('splash');
+        s.innerHTML = `<div class="sp-num">CHAPTER ${num}</div><div class="sp-title">${title}</div><div class="sp-line"></div>`;
+        s.classList.add('show');
+        let done = false;
+        const finish = () => {
+            if (done) return;
+            done = true;
+            s.classList.remove('show');
+            setTimeout(cb, 300);
+        };
+        s.onclick = finish;
+        setTimeout(finish, 1800);
+    }
+
+    /* ================= NODE FLOW ================= */
+    function showNode(key) {
+        const node = storyData[key];
+        currentNode = node;
+        $('choicesGrid').innerHTML = '';
+        $('choicesGrid').classList.remove('reveal');
+        updateAbilityButton();
+        updateRoad(node.ch);
+        $('chapterBadge').textContent = 'CHAPTER ' + node.ch + ': ' + node.title;
+        $('policyLog').textContent = 'Stage: Chapter ' + node.ch + ' of 5';
+
+        const run = () => {
+            const spk = pickSpeaker(node.speaker);
+            setSpeaker(spk);
+            const text = node.text || characterProfiles[selectedCharKey].intro;
+            typeText(text, () => renderChoices(node));
+        };
+
+        if (node.ch !== displayedChapter) {
+            displayedChapter = node.ch;
+            showSplash(node.ch, node.title, run);
+        } else {
+            run();
+        }
+    }
+
+    function fxChips(d) {
+        return GAUGES.filter(g => d[g.key]).map(g =>
+            `<span class="chip ${d[g.key] > 0 ? 'up' : 'dn'}">${g.icon} ${d[g.key] > 0 ? '+' : ''}${d[g.key]}</span>`).join('');
+    }
+
+    function renderChoices(node) {
+        const grid = $('choicesGrid');
+        grid.innerHTML = '';
+        [['A', node.choiceA, node.deltaA], ['B', node.choiceB, node.deltaB]].forEach(([letter, text, delta], i) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'choice-btn';
+            b.style.animationDelay = (i * 0.15) + 's';
+            b.innerHTML = `<span class="keycap">${letter}</span><span class="choice-text"></span><span class="fx">${fxChips(delta)}</span>`;
+            b.querySelector('.choice-text').textContent = text;
+            b.addEventListener('click', () => choose(i));
+            grid.appendChild(b);
+        });
+        phase = 'choosing';
+        updateAbilityButton();
+    }
+
+    function choose(idx) {
+        if (phase !== 'choosing') return;
+        phase = 'resolving';
+        updateAbilityButton();
+        playSound('click');
+        const node = currentNode;
+        const btns = document.querySelectorAll('#choicesGrid .choice-btn');
+        btns.forEach((b, i) => {
+            b.disabled = true;
+            b.classList.add(i === idx ? 'picked' : 'faded');
+        });
+        burstAtElement(btns[idx], ['#00FF66', '#FFB800', '#FFFFFF'], 30, 6);
+
+        const deltas = idx === 0 ? node.deltaA : node.deltaB;
+        const policy = idx === 0 ? node.policyA : node.policyB;
+        const next = idx === 0 ? node.nextA : node.nextB;
+        choiceCount++;
+
+        setTimeout(() => {
+            applyDeltas(deltas);
+            if (policy) setTimeout(() => addPolicy(policy), 450);
+        }, 400);
+
+        setTimeout(() => {
+            if (next === 'END') {
+                endGame();
+            } else {
+                triggerRandomNews(storyData[next].ch);
+                showNode(next);
+            }
+        }, policy ? 2100 : 1700);
+    }
+
+    /* ================= ABILITIES ================= */
+    function setupAbilityButton() {
+        const p = characterProfiles[selectedCharKey];
+        $('abilityBtn').innerHTML = `⚡ ${p.abilityName}<small>${p.abilityDesc}</small>`;
+        updateAbilityButton();
+    }
+
+    function updateAbilityButton() {
+        $('abilityBtn').disabled = !(phase === 'choosing' && !abilityUsed);
+    }
+
+    function useAbility() {
+        if (phase !== 'choosing' || abilityUsed) return;
+        abilityUsed = true;
+        playSound('ability');
+        burstAtElement($('abilityBtn'), ['#C4B5FD', '#7C3AED', '#FFFFFF'], 36, 6);
+        const p = characterProfiles[selectedCharKey];
+        if (p.ability) {
+            applyDeltas(p.ability);
+            showToast('⚡ ' + p.abilityName + ' activated!');
+        } else {
+            $('choicesGrid').classList.add('reveal');
+            showToast('⚡ ' + p.abilityName + ': effects revealed!');
+        }
+        updateAbilityButton();
+    }
+
+    /* ================= ENDING ================= */
+    function endGame() {
+        phase = 'ending';
+        $('newsBanner').style.display = 'none';
+        $('policyLog').textContent = 'Simulation Complete';
+        $('chapterBadge').textContent = 'FINAL SCORE';
+        $('choicesGrid').innerHTML = '';
+        updateRoad(6);
+        updateAbilityButton();
+
+        const avg = Math.round((stats.transparency + stats.trust + stats.accuracy) / 3);
+        let title, desc, stars, good = false;
+
+        if (stats.transparency >= 65 && stats.trust >= 65 && stats.accuracy >= 50) {
+            title = "THE EMERALD STANDARD (PERFECT ETHICAL ENDING)";
+            desc = "By prioritizing human oversight, data privacy, and open transparency, Southeastern Louisiana University has established a nationally celebrated AI Governance Framework! Students understand the limits of technology, faculty trust the systems, and human intelligence remains behind the desk.";
+            stars = 3; good = true;
+        } else if (stats.transparency < 40 && stats.accuracy >= 60) {
+            title = "THE WIZARD'S MIRAGE (HIGH PERFORMANCE, LOW TRUST)";
+            desc = "The Emerald Engine operates with blazing speed and technical precision, but because the curtain was kept firmly drawn, students discovered hidden data harvesting. Widespread protests and privacy complaints erupt across campus.";
+            stars = 1;
+        } else if (stats.transparency >= 60 && stats.accuracy < 45) {
+            title = "THE BUREAUCRATIC GRIDLOCK (TRANSPARENT BUT INEFFICIENT)";
+            desc = "You built exceptional transparency and student trust, but excessive safeguards and outdated datasets crippled the AI's utility. Faculty abandon the system due to constant inaccuracies.";
+            stars = 2;
+        } else {
+            title = "ALGORITHMIC CATASTROPHE (CRITICAL GOVERNANCE FAILURE)";
+            desc = "A severe lack of transparency combined with biased data outputs results in national public relations fallout, flawed scholarship allocations, and a breakdown in campus trust. The Board of Supervisors orders 'The Emerald Engine' shut down.";
+            stars = 0;
+        }
+
+        setSpeaker(selectedCharKey);
+        $('speakerTag').textContent = title;
+
+        typeText(desc, () => {
+            phase = 'ended';
+            $('endRating').textContent = 'Overall Performance Rating: ' + avg + '%';
+            $('endStats').innerHTML = `
+                <div class="end-stat"><b>${unlockedPolicies.length}</b>Policies enacted</div>
+                <div class="end-stat"><b>${stats.transparency}%</b>Transparency</div>
+                <div class="end-stat"><b>${stats.trust}%</b>Public Trust</div>
+                <div class="end-stat"><b>${stats.accuracy}%</b>Accuracy</div>`;
+            $('stars').innerHTML = [0, 1, 2].map(i => `<span class="star" id="star-${i}">★</span>`).join('');
+            $('endPanel').style.display = 'block';
+            for (let i = 0; i < stars; i++) {
+                setTimeout(() => {
+                    const s = $('star-' + i);
+                    if (!s) return;
+                    s.classList.add('on');
+                    playSound('star');
+                    burstAtElement(s, ['#FFB800', '#FFF3B0'], 22, 5);
+                }, 500 + i * 500);
+            }
+            if (good) { setTimeout(() => { confetti(); playSound('win'); }, 400); }
+            else if (stars === 0) {
+                playSound('lose');
+                container.classList.remove('shake'); void container.offsetWidth; container.classList.add('shake');
+            } else { playSound('good'); }
+        });
+    }
+
+    function resetGame() {
+        playSound('click');
+        clearInterval(typeTimer);
+        phase = 'cover';
+        $('endPanel').style.display = 'none';
+        $('newsBanner').style.display = 'none';
+        $('choicesGrid').innerHTML = '';
+        $('policyLog').textContent = 'Stage: Chapter 1 of 5';
+        $('chapterBadge').textContent = 'CHAPTER 1';
+        $('mainGame').style.display = 'none';
+        $('coverScreen').style.display = 'flex';
+    }
+
+    /* ================= INPUT ================= */
+    document.addEventListener('keydown', e => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const k = e.key.toLowerCase();
+        if (phase === 'typing' && (k === ' ' || k === 'enter')) { e.preventDefault(); finishTyping(); return; }
+        if (phase === 'splash' && (k === ' ' || k === 'enter')) { e.preventDefault(); $('splash').click(); return; }
+        if (phase === 'choosing') {
+            if (k === '1' || k === 'a') choose(0);
+            else if (k === '2' || k === 'b') choose(1);
+            else if (k === 'q') useAbility();
+        }
+    });
+
+    document.querySelectorAll('.widget').forEach(w => w.addEventListener('click', () => {
+        playSound('good');
+        w.classList.remove('poked'); void w.offsetWidth; w.classList.add('poked');
+        burstAtElement(w, ['#FFB800', '#00FF66', '#FFFFFF'], 22, 5);
+    }));
+
+    $('dialogueWrapper').addEventListener('click', finishTyping);
+    $('startBtn').addEventListener('click', startGame);
+    $('restartBtn').addEventListener('click', resetGame);
+    $('abilityBtn').addEventListener('click', useAbility);
+    $('muteBtn').addEventListener('click', () => {
+        muted = !muted;
+        $('muteBtn').textContent = muted ? '🔇' : '🔊';
+        if (!muted) playSound('click');
+    });
+
+    /* ================= INIT ================= */
+    phase = 'cover';
+    buildCover();
+    buildGauges();
+    buildRoad();
+    renderInventory();
+})();
+</script>
+
+</body>
+</html>
