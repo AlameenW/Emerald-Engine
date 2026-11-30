@@ -61,22 +61,22 @@ Data privacy and consent, algorithmic bias, human-in-the-loop decision making, t
 
 No installation required.
 
-**Option 1: open the file.** Double-click `game2.html`. It opens in your default browser.
+**Option 1: open the file.** Double-click `index.html`. It opens in your default browser.
 
 **Option 2: local server** (optional):
 
 ```bash
 python -m http.server 8000
-# then visit http://localhost:8000/game2.html
+# then visit http://localhost:8000/index.html
 ```
 
-> Keep `game2.html` in the same folder as the PNG images. They are loaded by relative path.
+> Keep `index.html` in the same folder as the PNG images. They are loaded by relative path.
 
 ## Project Structure
 
 ```
 .
-├── game2.html      # The entire game: HTML, CSS and JavaScript
+├── index.html      # The entire game: HTML, CSS and JavaScript
 ├── wizard.png      # Character art: President Wainwright (The Wizard)
 ├── scarecrow.png   # Character art: The Scarecrow
 ├── tinman.png      # Character art: The Tin Woodman
